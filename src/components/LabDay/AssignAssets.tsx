@@ -40,6 +40,8 @@ export function AssignAssets({ client, mode, onDone, initialSerials }: AssignAss
   const myId = user?.id ?? "";
   const [technicians, setTechnicians] = useState<LabTechnician[] | null>(null);
   const [technicianId, setTechnicianId] = useState("");
+  // Busca pelo nome do técnico (sem diferenciar acento e maiúscula).
+  const [techQuery, setTechQuery] = useState("");
   const [display, setDisplay] = useState(false);
   // Corrigir o técnico dos já vinculados a outro (só na Entrega).
   const [reassign, setReassign] = useState(false);
@@ -114,6 +116,9 @@ export function AssignAssets({ client, mode, onDone, initialSerials }: AssignAss
   const rows = previewRows(serials, checks, glass);
   const ready = validSerials(rows);
   const technician = technicians?.find((item) => item.id === technicianId);
+  const fold = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+  // O escolhido continua na lista mesmo fora da busca.
+  const shownTechnicians = (technicians ?? []).filter((item) => !techQuery.trim() || item.id === technicianId || fold(item.name).includes(fold(techQuery.trim())));
   // Já vinculados a outro técnico (sem repetir): na Entrega dá para trocar o técnico deles.
   const taken = glass ? [] : rows.filter((row) => row.problem === "com_tecnico");
   const toMove = reassign ? taken.filter((row) => row.holder !== technician?.name).map((row) => row.serial) : [];
@@ -191,8 +196,25 @@ export function AssignAssets({ client, mode, onDone, initialSerials }: AssignAss
           <h2 className={styles.boxTitle}>Selecione o técnico responsável</h2>
           {technicians === null && <span className={styles.muted}>Carregando…</span>}
           {technicians?.length === 0 && <span className={styles.muted}>Nenhum técnico cadastrado.</span>}
+          {!!technicians?.length && (
+            <label className={styles.techSearch}>
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2" />
+                <path d="M20 20l-4-4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+              <input
+                type="search"
+                value={techQuery}
+                onChange={(e) => setTechQuery(e.target.value)}
+                placeholder="Buscar técnico"
+                aria-label="Buscar técnico"
+                autoComplete="off"
+              />
+            </label>
+          )}
+          {!!technicians?.length && !shownTechnicians.length && <span className={styles.muted}>Nenhum técnico com esse nome.</span>}
           <ul className={styles.techList} role="radiogroup" aria-label="Técnico responsável">
-            {technicians?.map((item) => (
+            {shownTechnicians.map((item) => (
               <li key={item.id}>
                 <label className={styles.tech}>
                   <input

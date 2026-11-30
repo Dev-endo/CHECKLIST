@@ -52,6 +52,33 @@
   resize: vertical;
 }
 
+/* Lupa: busca o técnico pelo nome. */
+.techSearch {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--muted, var(--ink));
+}
+
+.techSearch:focus-within {
+  border-color: var(--accent, var(--ink));
+}
+
+.techSearch input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+}
+
 .techList {
   flex: 1;
   display: flex;
