@@ -49,7 +49,7 @@ import {
   type DeviceRecord,
 } from "./domain/device";
 import type { Destination, Maintenance } from "./domain/maintenance";
-import { accessibleTabs, canCorrectOs, receivesStockAlerts } from "./domain/roles";
+import { accessibleTabs, canCorrectOs, canReleaseQuarantine, receivesStockAlerts } from "./domain/roles";
 import type { AllocationAction } from "./domain/stock";
 import { useAutosave } from "./hooks/useAutosave";
 import { useDeviceDraft } from "./hooks/useDeviceDraft";
@@ -277,7 +277,7 @@ export default function App() {
         {activeTab === "desmontagem" && <DisassemblyChecklist kind="desmontagem" />}
         {activeTab === "desmontagem_tecnica" && <DisassemblyChecklist kind="desmontagem_tecnica" />}
         {activeTab === "montagem" && <AssemblyChecklist />}
-        {activeTab === "quarentena" && client && <QuarantinePanel client={client} userId={userId} showPending />}
+        {activeTab === "quarentena" && client && <QuarantinePanel client={client} userId={userId} showPending canRelease={Boolean(user && canReleaseQuarantine(user.roles))} />}
         {activeTab === "reprovados" && client && <ReprovadosPanel client={client} />}
         {activeTab === "defeito_incorreto" && client && <IncorrectDefectPanel client={client} />}
         {activeTab === "solicitacoes" && client && <StockRequestsPanel client={client} />}

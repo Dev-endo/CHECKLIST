@@ -206,3 +206,8 @@ export function accessibleTabs(role: Roles): TabId[] {
   if (canManageUsers(role)) tabs.push("liberacao", "admin");
   return tabs;
 }
+
+/** Aba Quarentena: liberar manualmente para a lista Aguardando o serial barrado como "não registrado". */
+export function canReleaseQuarantine(role: Roles): boolean {
+  return hasRole(role, "admin", "supervisor");
+}

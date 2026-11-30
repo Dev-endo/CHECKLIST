@@ -137,3 +137,17 @@ export async function fetchQuarantinePending(client: AppSupabaseClient): Promise
     sentAt: row.sent_at,
   }));
 }
+
+/** Supervisor ou admin: libera os seriais para a lista Aguardando (ficam até serem bipados). */
+export interface ReleaseResult {
+  serial: string;
+  ok: boolean;
+  reason: "ja_na_lista" | null;
+}
+
+export async function releaseToQuarantine(client: AppSupabaseClient, serials: readonly string[]): Promise<ReleaseResult[]> {
+  const rpc = client.rpc as unknown as (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
+  const { data, error } = await rpc.call(client, "quarantine_release", { p_serials: serials });
+  if (error) throw error;
+  return (data ?? []) as ReleaseResult[];
+}

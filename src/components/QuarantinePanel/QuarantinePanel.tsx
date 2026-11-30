@@ -6,6 +6,7 @@ import {
   fetchQuarantineDaily,
   fetchQuarantinePending,
   registerQuarantine,
+  releaseToQuarantine,
   type PendingQuarantine,
   type QuarantineDay,
   type QuarantineEntry,
@@ -22,6 +23,8 @@ interface QuarantinePanelProps {
   userId: string;
   /** Aba do Reparo: mostra os aparelhos enviados pela manutenção que ainda faltam bipar. */
   showPending?: boolean;
+  /** Supervisor ou admin: libera manualmente para a lista Aguardando o serial barrado como "não registrado". */
+  canRelease?: boolean;
 }
 
 const RESULTS: { id: QuarantineResult; label: string }[] = [
@@ -41,7 +44,7 @@ const sentOn = (iso: string) =>
   new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 /** Quarentena: bipa vários seriais, marca aprovado ou reprovado e registra todos de uma vez. */
-export function QuarantinePanel({ client, userId, showPending = false }: QuarantinePanelProps) {
+export function QuarantinePanel({ client, userId, showPending = false, canRelease = false }: QuarantinePanelProps) {
   const toast = useToast();
   const [serial, setSerial] = useState("");
   const [result, setResult] = useState<QuarantineResult>("aprovado");
@@ -80,6 +83,24 @@ export function QuarantinePanel({ client, userId, showPending = false }: Quarant
       clearInterval(poll);
     };
   }, [client, showPending, reloads]);
+
+  const release = async (serials: string[]) => {
+    if (!serials.length || saving) return;
+    if (!window.confirm(serials.length === 1 ? `Liberar ${serials[0]} para a quarentena?` : `Liberar ${serials.length} ativos para a quarentena?`)) return;
+    setSaving(true);
+    try {
+      const found = await releaseToQuarantine(client, serials);
+      const done = new Set(found.map((item) => item.serial.trim().toLowerCase()));
+      setUnregistered((prev) => prev.filter((item) => !done.has(item.serial.trim().toLowerCase())));
+      setReloads((n) => n + 1);
+      const ok = found.filter((item) => item.ok).length;
+      toast(ok ? `${ok} ativo(s) liberado(s) para a quarentena. Bipe de novo para registrar.` : "Já estava na lista Aguardando. Bipe de novo para registrar.");
+    } catch {
+      toast("Não foi possível liberar. Tente de novo.");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const waiting = Array.isArray(pending) ? pending : [];
   const waitingKeys = new Set(waiting.map((item) => item.serial.trim().toLowerCase()));
@@ -240,16 +261,32 @@ export function QuarantinePanel({ client, userId, showPending = false }: Quarant
                 <strong>
                   Serial não registrado ({unregistered.length})
                 </strong>
-                <Button variant="small" onClick={() => setUnregistered([])}>
-                  Limpar
-                </Button>
+                <span className={styles.unregisteredActions}>
+                  {canRelease && unregistered.length > 1 && (
+                    <Button variant="small" disabled={saving} onClick={() => void release(unregistered.map((item) => item.serial))}>
+                      Liberar todos
+                    </Button>
+                  )}
+                  <Button variant="small" onClick={() => setUnregistered([])}>
+                    Limpar
+                  </Button>
+                </span>
               </div>
-              <p>Estes ativos não constam na lista Aguardando e não foram registrados. Separe e avise o supervisor.</p>
+              <p>
+                {canRelease
+                  ? "Estes ativos não constam na lista Aguardando e não foram registrados. Confira e, se estão na quarentena, libere."
+                  : "Estes ativos não constam na lista Aguardando e não foram registrados. Separe e avise o supervisor."}
+              </p>
               <ul>
                 {unregistered.map((item) => (
                   <li key={item.serial}>
                     <strong>{item.serial}</strong>
                     {item.unit ? ` · ${item.unit}` : " · fora da lista de ativos"}
+                    {canRelease && (
+                      <Button variant="small" disabled={saving} onClick={() => void release([item.serial])}>
+                        Liberar para quarentena
+                      </Button>
+                    )}
                   </li>
                 ))}
               </ul>
