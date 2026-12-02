@@ -111,9 +111,43 @@ export interface RemoveResult {
   previous: string | null;
 }
 
-/** `force`: retira mesmo com o checklist já aberto (sem ele, volta "checklist_aberto" para a tela avisar). */
-export const removeAssets = (client: AppSupabaseClient, serials: readonly string[], force = false) =>
-  call<RemoveResult[] | null>(client, "lab_remove", { p_serials: serials, p_force: force }).then((found) => found ?? []);
+/**
+ * `force`: retira mesmo com o checklist já aberto (sem ele, volta "checklist_aberto" para a tela avisar).
+ * `note`: observação opcional com o motivo (fica no histórico do ativo).
+ */
+export const removeAssets = (client: AppSupabaseClient, serials: readonly string[], force = false, note = "") =>
+  // Sem observação, chama sem p_note: funciona também antes da migration 129.
+  call<RemoveResult[] | null>(client, "lab_remove", { p_serials: serials, p_force: force, ...(note.trim() ? { p_note: note.trim() } : {}) }).then(
+    (found) => found ?? [],
+  );
+
+/** Checklist do Estágio 1 (desmontagem ou avaliação) ainda não concluído do ativo (migration 129). */
+export interface OpenStage1 {
+  stageId: string;
+  stage: "desmontagem" | "avaliacao";
+  status: string;
+  osNumber: string;
+  technician: string | null;
+  startedAt: string;
+}
+
+export async function fetchOpenStage1(client: AppSupabaseClient, serial: string): Promise<OpenStage1[]> {
+  const found = await call<
+    { stage_id: string; stage: OpenStage1["stage"]; status: string; os_number: string; technician: string | null; started_at: string }[] | null
+  >(client, "stage1_open", { p_serial: serial });
+  return (found ?? []).map((row) => ({
+    stageId: row.stage_id,
+    stage: row.stage,
+    status: row.status,
+    osNumber: row.os_number,
+    technician: row.technician,
+    startedAt: row.started_at,
+  }));
+}
+
+/** Supervisor ou admin: apaga o Estágio 1 aberto (qualquer um pode fazer o check de novo). Devolve quantos apagou. */
+export const resetStage1 = (client: AppSupabaseClient, serial: string, note = "") =>
+  call<number>(client, "stage1_reset", { p_serial: serial, p_note: note.trim() || null });
 
 // Técnico ------------------------------------------------------------------------------------------------------------
 

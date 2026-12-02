@@ -27,8 +27,11 @@ import {
   fetchBoard,
   fetchLabFlow,
   fetchLabHistory,
+  fetchOpenStage1,
   removeAssets,
+  resetStage1,
   type LabHistoryEntry,
+  type OpenStage1,
 } from "../../services/supabase/labDayService";
 import { describeRepairError } from "../../domain/repairStages";
 import { fetchQuarantinePending } from "../../services/supabase/quarantineService";
@@ -59,6 +62,7 @@ const EVENT_LABELS: Record<string, string> = {
   retorno: "Voltou para o técnico",
   pt_recusado: "PT recusado",
   retirado: "Retirado do técnico (supervisor)",
+  estagio1_resetado: "Estágio 1 resetado",
 };
 
 const startOfDay = (value: string) => new Date(`${value}T00:00:00`);
@@ -109,6 +113,9 @@ function Tracking({ client }: { client: AppSupabaseClient }) {
     serial: string;
     entries: LabHistoryEntry[] | null;
   } | null>(null);
+  // Estágio 1 ainda aberto do serial bipado (null: carregando): dá para resetar.
+  const [stage1, setStage1] = useState<OpenStage1[] | null>(null);
+  const [resetting, setResetting] = useState(false);
   // Sobe ao retirar um ativo do técnico: recarrega o acompanhamento na hora.
   const [reloads, setReloads] = useState(0);
 
@@ -181,10 +188,38 @@ function Tracking({ client }: { client: AppSupabaseClient }) {
     const serial = value.trim();
     if (!serial) return setLookup(null);
     setLookup({ serial, entries: null });
+    setStage1(null);
 
     fetchLabHistory(client, serial)
       .then((entries) => setLookup((current) => (current?.serial === serial ? { serial, entries } : current)))
       .catch(() => setLookup((current) => (current?.serial === serial ? { serial, entries: [] } : current)));
+    fetchOpenStage1(client, serial)
+      .then(setStage1)
+      .catch(() => setStage1([]));
+  };
+
+  // Apaga o Estágio 1 aberto: o ativo fica livre para qualquer um fazer o check, em qualquer estágio.
+  const reset = async () => {
+    const open = stage1?.[0];
+    if (!lookup || !open || resetting) return;
+    const note = window.prompt(
+      `Resetar o Estágio 1 de ${lookup.serial} (OS ${open.osNumber}${open.technician ? `, aberto por ${open.technician}` : ""})?\n\n` +
+        "As marcações desse checklist são apagadas e qualquer pessoa pode bipar o ativo e fazer o check de novo, em qualquer estágio.\n\n" +
+        "Observação com o motivo (opcional):",
+      "",
+    );
+    if (note === null) return;
+    setResetting(true);
+    try {
+      const count = await resetStage1(client, lookup.serial, note);
+      window.alert(count ? `Estágio 1 de ${lookup.serial} resetado.` : `${lookup.serial} já não tinha Estágio 1 aberto.`);
+      lookUp(lookup.serial);
+      setReloads((n) => n + 1);
+    } catch (e) {
+      window.alert(describeRepairError(e as { message?: string }, "Não foi possível resetar o Estágio 1."));
+    } finally {
+      setResetting(false);
+    }
   };
 
   // Onde o serial bipado está agora e em quais cards do período ele aparece.
@@ -324,6 +359,16 @@ function Tracking({ client }: { client: AppSupabaseClient }) {
               </>
             ) : (
               lookupInfo && <span className={styles.muted}>Não aparece em nenhum card do período.</span>
+            )}
+            {stage1?.[0] && (
+              <Button
+                variant="small"
+                disabled={resetting}
+                title={`Estágio 1 aberto${stage1[0].technician ? ` por ${stage1[0].technician}` : ""} desde ${when(stage1[0].startedAt)} (OS ${stage1[0].osNumber})`}
+                onClick={() => void reset()}
+              >
+                {resetting ? "Resetando…" : "Resetar Estágio 1"}
+              </Button>
             )}
             <Button
               variant="small"
@@ -514,6 +559,10 @@ function HistoryPanel({
 function historyDetail(entry: LabHistoryEntry): string {
   const detail = entry.detail;
   if (typeof detail.destino === "string") return `Destino: ${detail.destino}`;
+  if (entry.kind === "estagio1_resetado")
+    return [typeof detail.os === "string" ? `OS ${detail.os}` : "", typeof detail.motivo === "string" ? `Motivo: ${detail.motivo}` : ""]
+      .filter(Boolean)
+      .join(" · ");
   if (typeof detail.motivo === "string") return `Motivo: ${detail.motivo}`;
   if (detail.por === "tecnico_vidro") return "Pelo técnico de vidro";
   if (detail.por === "supervisor") return "Pelo supervisor";
@@ -620,16 +669,16 @@ function TechnicianList({
 
   const remove = async (serial: string) => {
     if (busy) return;
-    if (
-      !window.confirm(
-        `Retirar ${serial} de ${summary.name} sem transferir para ninguém? Sai da bancada e da meta dele; se foi entregue por engano, sai também de "Entraram".`,
-      )
-    )
-      return;
+    // Cancelar não retira; a observação com o motivo é opcional (fica no histórico do ativo).
+    const note = window.prompt(
+      `Retirar ${serial} de ${summary.name} sem transferir para ninguém? Sai da bancada e da meta dele; se foi entregue por engano, sai também de "Entraram".\n\nObservação com o motivo da remoção (opcional):`,
+      "",
+    );
+    if (note === null) return;
     setBusy(serial);
     setMessage(null);
     try {
-      let [result] = await removeAssets(client, [serial]);
+      let [result] = await removeAssets(client, [serial], false, note);
       if (result?.reason === "checklist_aberto") {
         if (
           !window.confirm(
@@ -637,7 +686,7 @@ function TechnicianList({
           )
         )
           return;
-        [result] = await removeAssets(client, [serial], true);
+        [result] = await removeAssets(client, [serial], true, note);
       }
       if (result?.ok) setMessage(`${serial} retirado de ${summary.name}.`);
       else setMessage(`${serial} já não está mais com ${summary.name}.`);
