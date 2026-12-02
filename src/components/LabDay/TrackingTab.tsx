@@ -62,7 +62,8 @@ const EVENT_LABELS: Record<string, string> = {
   retorno: "Voltou para o técnico",
   pt_recusado: "PT recusado",
   retirado: "Retirado do técnico (supervisor)",
-  estagio1_resetado: "Estágio 1 resetado",
+  estagio1_resetado: "Checklist resetado",
+  checklist_resetado: "Checklist resetado",
 };
 
 const startOfDay = (value: string) => new Date(`${value}T00:00:00`);
@@ -113,7 +114,7 @@ function Tracking({ client }: { client: AppSupabaseClient }) {
     serial: string;
     entries: LabHistoryEntry[] | null;
   } | null>(null);
-  // Estágio 1 ainda aberto do serial bipado (null: carregando): dá para resetar.
+  // Checklists ainda abertos do serial bipado, em qualquer etapa (null: carregando): o Resetar apaga.
   const [stage1, setStage1] = useState<OpenStage1[] | null>(null);
   const [resetting, setResetting] = useState(false);
   // Sobe ao retirar um ativo do técnico: recarrega o acompanhamento na hora.
@@ -198,25 +199,28 @@ function Tracking({ client }: { client: AppSupabaseClient }) {
       .catch(() => setStage1([]));
   };
 
-  // Apaga o Estágio 1 aberto: o ativo fica livre para qualquer um fazer o check, em qualquer estágio.
+  // Resetar: apaga o checklist aberto do ativo (qualquer etapa); qualquer um pode fazer o check de novo.
+  const STAGE_NAMES: Record<string, string> = { desmontagem: "desmontagem", avaliacao: "avaliação", manutencao: "manutenção" };
   const reset = async () => {
-    const open = stage1?.[0];
-    if (!lookup || !open || resetting) return;
+    if (!lookup || resetting) return;
+    if (stage1 === null) return window.alert("Ainda conferindo o checklist do ativo. Tente de novo em instantes.");
+    if (!stage1.length) return window.alert(`${lookup.serial} não tem checklist aberto para resetar.`);
+    const list = stage1
+      .map((item) => `• ${STAGE_NAMES[item.stage] ?? item.stage} · OS ${item.osNumber}${item.technician ? ` · com ${item.technician}` : ""}`)
+      .join("\n");
     const note = window.prompt(
-      `Resetar o Estágio 1 de ${lookup.serial} (OS ${open.osNumber}${open.technician ? `, aberto por ${open.technician}` : ""})?\n\n` +
-        "As marcações desse checklist são apagadas e qualquer pessoa pode bipar o ativo e fazer o check de novo, em qualquer estágio.\n\n" +
-        "Observação com o motivo (opcional):",
+      `Resetar ${lookup.serial}?\n\n${list}\n\nAs marcações são apagadas e qualquer pessoa pode bipar o ativo e fazer o check de novo.\n\nObservação com o motivo (opcional):`,
       "",
     );
     if (note === null) return;
     setResetting(true);
     try {
       const count = await resetStage1(client, lookup.serial, note);
-      window.alert(count ? `Estágio 1 de ${lookup.serial} resetado.` : `${lookup.serial} já não tinha Estágio 1 aberto.`);
+      window.alert(count ? `${lookup.serial} resetado.` : `${lookup.serial} já não tinha checklist aberto.`);
       lookUp(lookup.serial);
       setReloads((n) => n + 1);
     } catch (e) {
-      window.alert(describeRepairError(e as { message?: string }, "Não foi possível resetar o Estágio 1."));
+      window.alert(describeRepairError(e as { message?: string }, "Não foi possível resetar."));
     } finally {
       setResetting(false);
     }
@@ -360,16 +364,9 @@ function Tracking({ client }: { client: AppSupabaseClient }) {
             ) : (
               lookupInfo && <span className={styles.muted}>Não aparece em nenhum card do período.</span>
             )}
-            {stage1?.[0] && (
-              <Button
-                variant="small"
-                disabled={resetting}
-                title={`Estágio 1 aberto${stage1[0].technician ? ` por ${stage1[0].technician}` : ""} desde ${when(stage1[0].startedAt)} (OS ${stage1[0].osNumber})`}
-                onClick={() => void reset()}
-              >
-                {resetting ? "Resetando…" : "Resetar Estágio 1"}
-              </Button>
-            )}
+            <Button variant="small" disabled={resetting} onClick={() => void reset()}>
+              {resetting ? "Resetando…" : "Resetar"}
+            </Button>
             <Button
               variant="small"
               className={styles.lookupClose}
@@ -559,7 +556,7 @@ function HistoryPanel({
 function historyDetail(entry: LabHistoryEntry): string {
   const detail = entry.detail;
   if (typeof detail.destino === "string") return `Destino: ${detail.destino}`;
-  if (entry.kind === "estagio1_resetado")
+  if (entry.kind === "estagio1_resetado" || entry.kind === "checklist_resetado")
     return [typeof detail.os === "string" ? `OS ${detail.os}` : "", typeof detail.motivo === "string" ? `Motivo: ${detail.motivo}` : ""]
       .filter(Boolean)
       .join(" · ");

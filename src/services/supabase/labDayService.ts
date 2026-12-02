@@ -124,7 +124,7 @@ export const removeAssets = (client: AppSupabaseClient, serials: readonly string
 /** Checklist do Estágio 1 (desmontagem ou avaliação) ainda não concluído do ativo (migration 129). */
 export interface OpenStage1 {
   stageId: string;
-  stage: "desmontagem" | "avaliacao";
+  stage: "desmontagem" | "avaliacao" | "manutencao";
   status: string;
   osNumber: string;
   technician: string | null;
