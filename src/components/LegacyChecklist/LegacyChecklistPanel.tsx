@@ -956,9 +956,13 @@ function Legacy({
                     ) : (
                       <>
                         <span className={stage2Styles.muted}>
-                          {started ? "Checklist começado" : SOURCE_LABELS[item.source]}
-                          {item.fromName && item.source !== "retorno" ? ` · ${item.fromName}` : ""}
+                          {started
+                            ? "Checklist começado"
+                            : item.source === "retorno" && item.fromName
+                              ? SOURCE_LABELS.transferencia
+                              : SOURCE_LABELS[item.source]}
                         </span>
+                        {item.fromName && <span className={stage2Styles.muted}>Recebido de {item.fromName}</span>}
                         {item.note && <span className={stage2Styles.muted}>{item.note}</span>}
                       </>
                     )}

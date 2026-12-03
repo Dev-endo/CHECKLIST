@@ -585,6 +585,8 @@ await as("sup", `select public.lab_deliver(array['RA1', 'RA2'], '${U.tec}')`);
 const ra1 = await one("tec", `select public.start_legacy_maintenance('RA1')`);
 await as("tec", `select public.save_repair_checklist('${ra1}', 'aberto', '{"t1":"ok"}'::jsonb)`);
 const gBeforeRa = await goal("tec");
+// A 130 (de quem veio o balão que troca de técnico) é aplicada aqui, sobre as 44-123.
+await db.exec(readFileSync(MIG + "20261008000130_lab_balloon_from_on_move.sql", "utf8"));
 r = await as("tec", `select * from public.lab_reassign(array['RA1'], '${U.tec2}')`);
 ok("técnico não corrige o responsável", r.err?.includes("sem permissão"), JSON.stringify(r));
 r = await as("sup", `select * from public.lab_reassign(array['RA1', 'RA2', 'NADA'], '${U.tec2}')`);
@@ -592,6 +594,7 @@ const byRa = Object.fromEntries((r.rows ?? []).map((x) => [x.serial.toUpperCase(
 ok("supervisor troca o técnico (cada serial com o seu resultado)", byRa.RA1?.ok && byRa.RA1.previous === "Tec" && byRa.RA2?.ok && byRa.NADA?.reason === "sem_balao", JSON.stringify(r));
 const bra = (await balloons("RA1")).at(-1);
 ok("o balão passa para o novo técnico", bra.technician_id === U.tec2 && bra.status === "aberto", JSON.stringify(bra));
+ok("o balão guarda de quem veio (migration 130)", bra.from_id === U.tec, JSON.stringify(bra));
 ok("o checklist em andamento vai junto", (await db.query(`select technician_id from public.repair_stages where id = '${ra1}'`)).rows[0].technician_id === U.tec2);
 r = await as("tec2", `select public.start_legacy_maintenance('RA1')`);
 ok("o novo técnico continua o mesmo checklist", !r.err && Object.values(r.rows[0])[0] === ra1, JSON.stringify(r));
