@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import type { AppSupabaseClient } from "../../services/supabase/client";
 import { fetchIncorrectDefects, type IncorrectDefectRow } from "../../services/supabase/incorrectDefectService";
+import { toCsv } from "../../domain/labDay";
+import { Button } from "../Button/Button";
 import styles from "./Dashboard.module.css";
 
 const when = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -42,6 +44,32 @@ export function IncorrectDefectView({ client, from, to }: { client: AppSupabaseC
       parts: [...byPart.entries()].map(([part, count]) => ({ part, count })).sort((a, b) => b.count - a.count),
     };
   }, [rows]);
+
+  // Uma linha por peça marcada, com data completa para análise em planilha.
+  const exportCsv = () => {
+    const csv = toCsv(
+      ["Serial", "OS", "Modelo", "Defeito não identificado", "Observação", "Técnico que identificou", "Data", "Hora"],
+      (rows ?? []).map((row) => {
+        const at = new Date(row.at);
+        return [
+          row.serial,
+          row.osNumber,
+          row.model,
+          row.part,
+          row.note,
+          row.technician,
+          at.toLocaleDateString("pt-BR"),
+          at.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
+        ];
+      }),
+    );
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `defeito-nao-identificado_${from}_${to}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
 
   if (failed) return <p className={styles.warn}>Não foi possível carregar os registros. Rode a migration 102 no Supabase, se ainda não rodou.</p>;
   if (rows === null) return <p className={styles.muted}>Carregando…</p>;
@@ -108,7 +136,12 @@ export function IncorrectDefectView({ client, from, to }: { client: AppSupabaseC
             </table>
           </div>
 
-          <h2 className={styles.heading}>Ativo por ativo</h2>
+          <div className={styles.headingRow}>
+            <h2 className={styles.heading}>Ativo por ativo</h2>
+            <Button variant="small" onClick={exportCsv}>
+              Baixar CSV
+            </Button>
+          </div>
           <div className={styles.tableWrap}>
             <table className={styles.table}>
               <thead>

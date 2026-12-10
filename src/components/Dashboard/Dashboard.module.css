@@ -119,6 +119,18 @@
   font-weight: 700;
 }
 
+.headingRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.headingRow .heading {
+  margin: 0;
+}
+
 .tableWrap {
   overflow-x: auto;
   border: 1px solid var(--line);
