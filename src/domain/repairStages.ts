@@ -69,6 +69,7 @@ export function describeRepairError(error: { code?: string; message?: string } |
   const text = error?.message ?? "";
   if (error?.code === "23505") return "Já existe uma peça de teste desse tipo aberta ou sem destino nesta OS.";
   if (text.includes("no_os")) return "Registre a OS do aparelho antes.";
+  if (text.includes("estagio2_desativado")) return "O Estágio 2 foi desativado: a manutenção é feita pelo Checklist manutenção.";
   if (text.includes("pt_reason_required")) return "PT exige o motivo.";
   if (text.includes("pt_note_required")) return "Para reprovar o PT, escreva o comentário para o técnico.";
   if (text.includes("pt_closed")) return "Este PT já foi decidido.";
@@ -246,8 +247,9 @@ export const GLASS_LABELS: Record<GlassAnswer, string> = {
  */
 export function stage1Destinations(glass: GlassAnswer | null): Stage1Destination[] {
   if (glass === "so_vidro") return ["vidro"];
-  if (glass === "vidro_mais") return ["manutencao", "aguardando_pecas"];
-  if (glass === "nao") return ["manutencao", "analise", "aguardando_pecas"];
+  // Estágio 2 desativado (migration 131): sem Manutenção e Aguardando peças; a manutenção é pelo Checklist manutenção.
+  if (glass === "vidro_mais") return ["vidro", "analise"];
+  if (glass === "nao") return ["analise"];
   return [];
 }
 

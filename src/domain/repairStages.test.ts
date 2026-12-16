@@ -109,7 +109,7 @@ describe("stage1Destinations", () => {
   it("follows the answer to 'is it glass?'", () => {
     expect(stage1Destinations(null)).toEqual([]);
     expect(stage1Destinations("so_vidro")).toEqual(["vidro"]);
-    expect(stage1Destinations("vidro_mais")).toEqual(["manutencao", "aguardando_pecas"]);
-    expect(stage1Destinations("nao")).toEqual(["manutencao", "analise", "aguardando_pecas"]);
+    expect(stage1Destinations("vidro_mais")).toEqual(["vidro", "analise"]);
+    expect(stage1Destinations("nao")).toEqual(["analise"]);
   });
 });

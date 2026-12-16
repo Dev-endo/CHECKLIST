@@ -8,7 +8,7 @@ const summary = (roles: Parameters<typeof accessibleTabs>[0]) =>
 describe("navGroups", () => {
   it("keeps only Reparo, Checklist manutenção, Quarentena, Análise técnica, Vidro, Estoque and Análise (plus Administração for the admin)", () => {
     expect(summary("admin")).toEqual([
-      ["Reparo", ["reparo", "reparo2"]],
+      ["Reparo", ["reparo"]],
       ["Checklist manutenção", ["checklist_manutencao"]],
       ["Quarentena", ["quarentena"]],
       ["Reprovados", ["reprovados"]],

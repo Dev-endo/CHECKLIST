@@ -191,7 +191,8 @@ export function accessibleTabs(role: Roles): TabId[] {
   const tabs: TabId[] = [];
   // Técnico: Reparo. Técnico de placa: Análise técnica. Técnico de vidro: Vidro. Estoquista: Estoque.
   // Supervisor: Análise. Todos: Quarentena. Admin: tudo.
-  if (canDoRepair(role)) tabs.push("reparo", "reparo2");
+  // Estágio 2 desativado (migration 131): a manutenção é só pelo Checklist manutenção / Dia Laboratório.
+  if (canDoRepair(role)) tabs.push("reparo");
   if (canDoMaintenance(role)) tabs.push("checklist_manutencao");
   if (canUseQuarantine(role)) tabs.push("quarentena");
   if (canSeeReprovados(role)) tabs.push("reprovados");

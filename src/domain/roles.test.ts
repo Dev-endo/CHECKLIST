@@ -30,7 +30,6 @@ describe("accessibleTabs", () => {
   it("lets the admin open every tab and manage users", () => {
     expect(accessibleTabs("admin")).toEqual([
       "reparo",
-      "reparo2",
       "checklist_manutencao",
       "quarentena", "reprovados", "defeito_incorreto",
       "analise_tecnica",
