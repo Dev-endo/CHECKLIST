@@ -246,6 +246,14 @@ export function ReprovadosPanel({ client }: { client: AppSupabaseClient }) {
       return next;
     });
 
+  // Tabela em ordem alfabética do técnico responsável (sem responsável no fim); o mesmo técnico fica na ordem bipada.
+  const sorted = [...(result ?? [])].sort((a, b) => {
+    const left = a.responsavel?.trim() ?? "";
+    const right = b.responsavel?.trim() ?? "";
+    if (!left || !right) return Number(!left) - Number(!right);
+    return left.localeCompare(right, "pt-BR", { sensitivity: "base" });
+  });
+
   const unitOf = (serialValue: string) => entries.find((entry) => entry.serial === serialValue)?.unit ?? null;
   // Só dá para marcar quem ainda não foi direcionado.
   const selectable = (result ?? []).map((row) => row.serial.toLowerCase()).filter((key) => !directed.get(key)?.ok);
@@ -289,7 +297,7 @@ export function ReprovadosPanel({ client }: { client: AppSupabaseClient }) {
             </label>
           </form>
           <p className={quarantineStyles.pendingNote}>
-            Quem fez cada etapa de {result.length} aparelho(s), na OS mais recente de cada um. “—” quer dizer que a etapa não tem registro. Marque
+            Quem fez cada etapa de {result.length} aparelho(s), na OS mais recente de cada um, em ordem alfabética do técnico responsável. “—” quer dizer que a etapa não tem registro. Marque
             os ativos, escolha o técnico e clique em Direcionar; repita com outros ativos para outro técnico.
           </p>
           <div className={styles.scroll}>
@@ -319,7 +327,7 @@ export function ReprovadosPanel({ client }: { client: AppSupabaseClient }) {
                 </tr>
               </thead>
               <tbody>
-                {result.map((row) => {
+                {sorted.map((row) => {
                   const unit = unitOf(row.serial);
                   const key = row.serial.toLowerCase();
                   const done = !!directed.get(key)?.ok;
